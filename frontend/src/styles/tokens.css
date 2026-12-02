@@ -1,0 +1,87 @@
+:root {
+  /* Color tokens — control-room / substation monitoring palette */
+  --bg: #0a0f1a;
+  --bg-grid: #0d1424;
+  --panel: #121a2b;
+  --panel-raised: #172034;
+  --border: #223049;
+  --border-soft: #1a2439;
+  --text: #e7ecf3;
+  --text-muted: #8b97ae;
+  --text-dim: #5b6883;
+
+  --accent-amber: #f5a623;
+  --accent-amber-dim: #7a5518;
+  --accent-teal: #2fd4c4;
+  --accent-teal-dim: #14574f;
+  --accent-red: #ef4444;
+  --accent-red-dim: #5c1f1f;
+  --accent-blue: #5b8def;
+  --accent-blue-dim: #223a63;
+
+  --font-display: "Space Grotesk", "Inter", sans-serif;
+  --font-body: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "IBM Plex Mono", "SFMono-Regular", monospace;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+
+  --shadow-panel: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+* { box-sizing: border-box; }
+
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(circle at 1px 1px, rgba(255,255,255,0.035) 1px, transparent 1px) 0 0 / 22px 22px,
+    var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+#root { min-height: 100vh; }
+
+a { color: inherit; text-decoration: none; }
+
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+
+p { margin: 0; }
+
+button {
+  font-family: var(--font-body);
+  cursor: pointer;
+}
+
+code, .mono { font-family: var(--font-mono); }
+
+::selection { background: var(--accent-teal-dim); color: var(--text); }
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 8px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text-dim); }
+
+/* Focus visibility (accessibility) */
+:focus-visible {
+  outline: 2px solid var(--accent-teal);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

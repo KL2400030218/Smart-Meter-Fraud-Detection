@@ -1,391 +1,286 @@
-# ⚡ AI-Enabled Smart Meter Fraud Detection and Blockchain Verification System
+# GridWatch — Smart Meter Fraud Detection & Blockchain Verification
 
-An integrated machine learning and blockchain-based system designed to detect potentially fraudulent smart meter readings, assess fraud risk, and provide tamper-evident verification of recorded fraud predictions.
+An academic full-stack prototype combining machine learning, FastAPI, PostgreSQL, React and Ethereum-compatible smart contracts to identify suspicious smart-meter readings and verify the integrity of recorded fraud predictions.
 
-## 📌 Overview
+## Highlights
 
-Smart meter fraud can lead to energy losses, inaccurate billing, and operational challenges for electricity distribution companies. This project combines machine learning techniques with blockchain technology to identify suspicious electricity consumption patterns and maintain the integrity of fraud detection records.
+| Experimental metric | Result |
+|---|---:|
+| Proposed ensemble accuracy | 99.92% |
+| Proposed ensemble F1-score | 99.65% |
+| Proposed ensemble recall | 99.57% |
+| Evaluation protocol | 5-fold stratified cross-validation |
+| Evaluation samples / engineered features | 28,800 / 11 |
+| Completed meter scalability experiment | 10,000 meters / 1.68 million input readings |
+| Local blockchain burst throughput | 47.45 transactions/s |
+| Smart contract tests | 10 passing (reported project demonstration) |
 
-The system analyzes smart meter readings, generates fraud predictions and risk scores, stores prediction information in PostgreSQL, and allows selected fraud records to be recorded on an Ethereum-compatible blockchain using a Solidity smart contract.
+These are recorded experimental results on synthetic data and a local Hardhat development network, not production performance guarantees. The extended comparison identifies the soft-voting ensemble as the best candidate by F1-score; the application prioritizes the proposed RF + XGBoost + LightGBM soft-voting ensemble (v2.0.0-proposed-ensemble), with Random Forest as a fallback when the production model artifact is absent.
 
-The blockchain stores integrity-related metadata and a SHA-256 hash rather than raw meter readings. This enables verification of whether a stored fraud record has been modified after blockchain recording.
+## Features
 
-## 🎯 Objectives
+- Smart-meter management and historical reading analysis.
+- Data cleaning, rolling feature engineering and fraud probability estimation.
+- Risk scoring, LOW/MEDIUM/HIGH classifications and rule-based explanations.
+- Comparison of eight machine-learning models.
+- Adaptive blockchain-recording recommendation using risk and predictive uncertainty.
+- PostgreSQL persistence of predictions and transaction metadata.
+- Solidity smart contract integration and SHA-256 record-integrity verification.
+- React dashboard, fraud analysis, blockchain records and verification interfaces.
 
-- Detect potentially fraudulent smart meter readings using machine learning.
-- Perform data preprocessing and feature engineering.
-- Compare multiple ML models using evaluation metrics.
-- Generate fraud probabilities, risk scores, and risk classifications.
-- Provide an API for prediction and blockchain operations.
-- Store meter readings and fraud predictions in PostgreSQL.
-- Record fraud metadata on a blockchain using a smart contract.
-- Verify record integrity through cryptographic hash comparison.
-- Evaluate model performance, scalability, and blockchain transaction performance.
+## Architecture
 
-## 🏗️ System Architecture
-
-```text
-Smart Meter Readings
-        |
-        v
-Data Cleaning and Preprocessing
-        |
-        v
-Feature Engineering
-        |
-        v
-ML Fraud Prediction
-        |
-        v
-Fraud Probability, Risk Score, Risk Level
-        |
-        v
-PostgreSQL Database
-        |
-        v
-Fraud Record Selection
-        |
-        v
-SHA-256 Hash Generation
-        |
-        v
-FraudDetectionRegistry Smart Contract
-        |
-        v
-Local Hardhat Blockchain
-        |
-        v
-Hash Verification
-        |
-        v
-React Dashboard
+```mermaid
+flowchart TD
+    A[Smart meter readings] --> B[Data cleaning and feature engineering]
+    B --> C[ML prediction]
+    C --> D[Risk score and explanation]
+    D --> E[FastAPI]
+    E --> F[(PostgreSQL)]
+    D --> G[Adaptive recording recommendation]
+    G -. advisory .-> H[Record selected prediction via API]
+    F --> H
+    H --> I[Canonical SHA-256 hash]
+    I --> J[Solidity registry on local Hardhat]
+    J --> F
+    F --> K[Compare database and on-chain hashes]
+    J --> K
+    E <--> L[React dashboard]
+    K --> E
 ```
 
-## 🧠 Machine Learning
+The ML module recommends whether a prediction should be recorded; the actual blockchain transaction is triggered separately through the backend API. Raw readings remain off-chain. The contract stores selected fraud metadata and a hash, enabling integrity checks rather than proving the underlying fraud prediction is correct.
 
-The machine learning module includes preprocessing, model training, prediction, and evaluation.
+## Technology stack
 
-### Models Compared
-
-- Logistic Regression
-- Decision Tree
-- Random Forest
-- Support Vector Machine (SVM)
-- XGBoost
-- LightGBM
-- Neural Network (MLP)
-- Proposed Soft-Voting Ensemble (Random Forest + XGBoost + LightGBM)
-
-### Evaluation Metrics
-
-- Accuracy
-- Precision
-- Recall
-- F1-Score
-- ROC-AUC
-- Inference Latency
-- Model Storage Size
-
-The model comparison uses stratified 5-fold cross-validation.
-
-The proposed ensemble combines the predicted probabilities of Random Forest, XGBoost, and LightGBM through soft voting.
-
-### ML Module Features
-
-- Data generation
-- Data preprocessing
-- Feature engineering
-- Model training
-- Model comparison
-- Fraud prediction
-- Risk scoring and classification
-- Scalability testing
-
-## ⛓️ Blockchain Integration
-
-The project uses Solidity and Web3.py to integrate blockchain verification into the fraud detection workflow.
-
-### Smart Contract
-
-`FraudDetectionRegistry.sol`
-
-### Smart Contract Functions
-
-- `recordFraud()` – Records fraud-related metadata on-chain.
-- `getFraudRecord()` – Retrieves a stored fraud record.
-- `getRecordCount()` – Returns the number of recorded entries.
-- `owner()` – Retrieves the contract owner.
-
-### Blockchain Features
-
-- SHA-256 hashing of canonical fraud records
-- On-chain storage of fraud metadata
-- Transaction receipt handling
-- Blockchain record retrieval
-- Database-to-blockchain hash verification
-- Tamper detection
-
-The blockchain component is deployed on a local Hardhat Ethereum-compatible development network for academic demonstration.
-
-## 🗄️ Database
-
-PostgreSQL is used for structured data storage.
-
-### Database Tables
-
-- `meters`
-- `meter_readings`
-- `fraud_predictions`
-- `blockchain_records`
-
-The database stores meter information, readings, prediction results, and blockchain transaction metadata.
-
-## 🛠️ Technology Stack
-
-| Component | Technology |
+| Layer | Technology |
 |---|---|
-| Frontend | React, Vite |
-| Backend | Python, FastAPI |
-| Machine Learning | Scikit-learn, XGBoost, LightGBM |
+| Frontend | React, Vite, React Router, Recharts, Axios |
+| Backend | Python, FastAPI, SQLAlchemy, Pydantic |
 | Database | PostgreSQL |
-| Blockchain | Ethereum-compatible local network |
-| Smart Contracts | Solidity |
-| Blockchain Development | Hardhat |
-| Blockchain Integration | Web3.py |
-| Data Processing | Pandas, NumPy |
-| API Documentation | FastAPI Swagger UI |
-| Cryptographic Hashing | SHA-256 |
+| Machine learning | Scikit-learn, XGBoost, LightGBM, Joblib |
+| Data processing | Pandas, NumPy |
+| Blockchain | Solidity, Hardhat, Web3.py |
+| Integrity | SHA-256 |
 
-## 📁 Project Structure
+## Machine learning evaluation
+
+The extended comparison evaluates eight candidate models using stratified 5-fold cross-validation. The proposed ensemble averages the predicted probabilities of Random Forest, XGBoost and LightGBM.
+
+| Model | F1-score | Recall | Mean inference latency (ms) |
+|---|---:|---:|---:|
+| Logistic Regression | 0.5599 | 0.6759 | 0.845 |
+| Decision Tree | 0.9440 | 0.9727 | 0.949 |
+| Random Forest | 0.9929 | 0.9885 | 15.455 |
+| SVM (RBF) | 0.9903 | 0.9876 | 0.821 |
+| XGBoost | 0.9957 | 0.9945 | 1.296 |
+| LightGBM | 0.9957 | 0.9948 | 1.076 |
+| Neural Network (MLP) | 0.9945 | 0.9911 | 0.903 |
+| **Proposed soft-voting ensemble** | **0.9965** | **0.9957** | 17.852 |
+
+The ensemble improves F1-score and recall in this experiment at the cost of increased inference latency. See [model comparison](docs/architecture/model_comparison.md), [evaluation JSON](ml/models/model_comparison_v2.json) and [mathematical formulation](docs/architecture/mathematical_formulation.md).
+
+### Held-out test evaluation
+
+The proposed ensemble was additionally evaluated using a stratified
+75:25 train-test split.
+
+| Metric | Result |
+|---|---:|
+| Training samples | 21,600 |
+| Test samples | 7,200 |
+| Accuracy | 99.88% |
+| Precision | 99.31% |
+| Recall | 99.66% |
+| F1-score | 99.48% |
+| ROC-AUC | 99.99% |
+
+These results are from the recorded synthetic dataset experiments.
+Cross-validation and held-out test results represent separate
+evaluation protocols.
+
+Source: [Production model metrics](ml/models/metrics.json).
+
+
+## Repository structure
 
 ```text
 Smart-Meter-Fraud-Detection/
-│
 ├── backend/
-│   ├── app/
-│   ├── requirements.txt
-│   └── .env.example
-│
-├── frontend/
-│   ├── src/
+│   ├── app/                  # API, ORM, routes and services
+│   ├── .env.example
+│   └── requirements.txt
+├── blockchain/
+│   ├── contracts/FraudDetectionRegistry.sol
+│   ├── scripts/             # Compile, deploy and benchmark
+│   ├── test/
+│   ├── hardhat.config.js
 │   ├── package.json
 │   └── package-lock.json
-│
+├── database/schema.sql
+├── docs/architecture/       # Technical evaluation documentation
+├── frontend/
+│   ├── src/
+│   ├── index.html
+│   ├── vite.config.js
+│   ├── package.json
+│   └── package-lock.json
 ├── ml/
 │   ├── data/
 │   ├── models/
-│   ├── notebooks/
 │   ├── generate_dataset.py
-│   ├── predict.py
 │   ├── preprocess.py
-│   ├── promote_production_model.py
 │   ├── train.py
 │   ├── train_v2.py
+│   ├── predict.py
+│   ├── promote_production_model.py
 │   └── scalability_test.py
-│
-├── blockchain/
-│   ├── contracts/
-│   ├── scripts/
-│   ├── test/
-│   └── hardhat.config.js
-│
-├── database/
-│   └── schema.sql
-│
-├── docs/
-│
-├── DEMO_SCRIPT.md
+├── .gitignore
 ├── QUICKSTART.md
-├── PROGRESS.md
-├── README.md
-└── .gitignore
+├── DEMO_SCRIPT.md
+└── README.md
 ```
 
-## 🚀 Running the Project Locally
+## Local setup (Windows Command Prompt)
 
-### Prerequisites
+Prerequisites: Python 3.12 recommended, Node.js 22 LTS (recommended for the declared Hardhat 2.x dependency), npm, PostgreSQL 14+ and Git. PostgreSQL command-line tools must be available on PATH or invoked using their installation paths. Use a Python version compatible with the pinned packages and saved ML artifacts.
 
-Install the following:
+### 1. Clone
 
-- Python 3.10 or compatible version
-- Node.js and npm
-- PostgreSQL
-- Git
-
-### 1. Clone the Repository
-
-```bash
+```cmd
 git clone https://github.com/KL2400030218/Smart-Meter-Fraud-Detection.git
 cd Smart-Meter-Fraud-Detection
 ```
 
-### 2. Configure the Database
+### 2. Initialize the database
 
-Create a PostgreSQL database and execute the SQL schema from:
+Start the PostgreSQL service. From the project root, create a fresh demo database and apply the schema (adjust the PostgreSQL username if needed):
 
-```text
-database/schema.sql
+```cmd
+createdb -U postgres smart_meter_fraud
+psql -U postgres -d smart_meter_fraud -f database/schema.sql
 ```
 
-Configure the database connection using the backend `.env.example` as a template.
+### 3. Start the local blockchain
 
-Create your own `.env` file with the appropriate local configuration values. Do not commit your actual `.env` file or credentials.
+In a separate terminal opened at the project root:
 
-### 3. Start the Local Blockchain
-
-Open a terminal at the project root and navigate to the blockchain directory:
-
-```bash
+```cmd
 cd blockchain
-npm install
+npm ci
 npx hardhat node
 ```
 
-Keep the Hardhat node running.
+Keep the node running at `http://127.0.0.1:8545`.
 
-### 4. Deploy the Smart Contract
+### 4. Deploy the contract
 
-Open a second terminal and navigate to the blockchain directory:
+In another terminal opened at the project root:
 
-```bash
-cd Smart-Meter-Fraud-Detection/blockchain
+```cmd
+cd blockchain
+npx hardhat compile
 npx hardhat run scripts/deploy.js --network localhost
 ```
 
-The deployment script deploys the `FraudDetectionRegistry` contract to the local Hardhat network.
+The deployment script generates `blockchain/deployment.json` with the address, ABI and network ID. Redeploy after restarting the local chain. Existing database blockchain records from a previous chain session may no longer correspond to the new chain.
 
-Configure the backend with the required local blockchain connection and deployed contract details.
+### 5. Configure and start FastAPI
 
-### 5. Start the Backend
+In another terminal opened at the project root:
 
-Open another terminal at the project root:
-
-```bash
+```cmd
 cd backend
-python -m venv venv
-venv\Scripts\activate
-pip install -r requirements.txt
+python -m venv .venv
+.venv\Scripts\activate
+python -m pip install -r requirements.txt
+copy .env.example .env
+```
+
+Copy the template only on first setup. Edit `backend/.env` to match your local database credentials. Never publish this file. The requirements.txt file includes the dependencies required by the ensemble model. The original XGBoost and LightGBM training versions have not yet been recovered, so compatibility with the saved model artifact requires further validation.
+
+| Environment variable | Purpose |
+|---|---|
+| `DATABASE_URL` | Local PostgreSQL connection |
+| `BLOCKCHAIN_RPC_URL` | Local Hardhat RPC endpoint |
+| `BLOCKCHAIN_DEPLOYMENT_PATH` | `../blockchain/deployment.json` |
+| `ML_MODEL_DIR` | `../ml/models` |
+| `RISK_LOW_MAX` | Default 30 |
+| `RISK_MEDIUM_MAX` | Default 70 |
+
+Seed the demo database once, then start the API:
+
+```cmd
+python -m app.utils.seed_demo
 uvicorn app.main:app --reload
 ```
 
-Backend API:
+- API: <http://127.0.0.1:8000>
+- Swagger UI: <http://127.0.0.1:8000/docs>
+- Health check: <http://127.0.0.1:8000/health>
 
-```text
-http://127.0.0.1:8000
-```
+### 6. Start the React frontend
 
-API documentation:
+In another terminal opened at the project root:
 
-```text
-http://127.0.0.1:8000/docs
-```
-
-### 6. Start the Frontend
-
-Open another terminal at the project root:
-
-```bash
+```cmd
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
-Open the local frontend URL provided by Vite, typically:
+Open <http://127.0.0.1:5173>. The demo guide describes 40 seeded meters (M1001–M1040).
 
-```text
-http://localhost:5173
+## Testing and benchmarking
+
+Run smart contract tests from `blockchain/`:
+
+```cmd
+npx hardhat test
 ```
 
-Refer to `QUICKSTART.md` for the complete startup procedure and configuration details.
+Build the frontend from `frontend/` with `npm run build`.
 
-## 📊 Evaluation
+Benchmark sources and recorded outputs:
 
-The project includes model evaluation, scalability testing, and blockchain performance testing.
+- [Scalability script](ml/scalability_test.py) and [results](ml/models/scalability_results.json).
+- [Blockchain throughput script](blockchain/scripts/blockchain_throughput_test.py) and [results](ml/models/blockchain_throughput_results.json).
+- [Blockchain performance notes](docs/architecture/blockchain_performance.md).
+- [Scalability notes](docs/architecture/scalability_results.md).
 
-### Machine Learning Evaluation
+The 100,000-meter experiment timed out; the separate one-million-reading synthetic workload completed. The local blockchain burst test recorded 100 transactions in 2.107 seconds.
 
-The candidate ML models are evaluated using stratified 5-fold cross-validation with metrics such as F1-score, recall, precision, accuracy, ROC-AUC, latency, and model storage size.
+## Security and limitations
 
-### Scalability Evaluation
+- Synthetic datasets do not establish real-world fraud-detection accuracy. Predictions are screening signals, not proof of electricity theft.
+- The local Hardhat network is a development environment, not a production blockchain; throughput and latency do not generalize to public networks.
+- Hash verification checks consistency of the hashed record fields against an on-chain reference, not the truth of the original prediction.
+- Blockchain recording is API-triggered; the adaptive decision is a recommendation rather than an automatic transaction guarantee.
+- Production deployment requires stronger access controls, secure key management, independent validation and model monitoring.
+- Keep real credentials, private keys and environment files out of version control. Load serialized ML artifacts only from trusted sources.
 
-The scalability experiment evaluates processing performance across different meter counts and reading volumes, including:
+## Documentation
 
-- 100 meters
-- 1,000 meters
-- 10,000 meters
-- 100,000 meters (attempted; execution timed out)
-- 1 million readings
+- [Quickstart](QUICKSTART.md) — local setup and troubleshooting.
+- [Demo walkthrough](DEMO_SCRIPT.md) — demonstration sequence; confirm the served model and displayed metrics against the current application.
 
-The scalability results are available in:
 
-```text
-ml/models/scalability_results.json
-```
+## Project status
 
-### Blockchain Evaluation
+Academic research and development prototype in machine learning,
+Web3 and smart energy systems.
 
-Blockchain transaction and verification performance is evaluated using a local Hardhat network.
+### Validation status
 
-The benchmark results are available in:
+- Eight-model experimental comparison documented.
+- Proposed soft-voting ensemble configured as the primary model.
+- Original trained model artifacts preserved.
+- Solidity compilation verified using solc 0.8.24.
+- Smart contract test execution currently blocked by Windows
+  Application Control on the tested machine.
+- Saved XGBoost model compatibility requires further validation.
+- npm dependency security advisories remain unresolved.
+- Complete end-to-end execution has not been revalidated.
 
-```text
-ml/models/blockchain_throughput_results.json
-```
-
-## 🔐 Security and Integrity
-
-The system uses SHA-256 hashing to generate an integrity hash for a canonical fraud record.
-
-During verification:
-
-1. The fraud record is retrieved from PostgreSQL.
-2. Its canonical hash is recomputed.
-3. The corresponding on-chain hash is retrieved.
-4. The hashes are compared.
-5. The verification result indicates whether the record matches or has been modified.
-
-Raw smart meter readings are not stored directly on the blockchain.
-
-## 🖥️ Application Features
-
-The React dashboard provides interfaces for:
-
-- Smart Meter Dashboard
-- Meter Management
-- Fraud Detection
-- Fraud Records
-- Blockchain Records
-- Record Verification
-- ML Model Information
-
-## ⚠️ Limitations
-
-- The current implementation uses a local Hardhat blockchain for academic demonstration.
-- The application is not currently a publicly hosted production service.
-- Scalability experiments use synthetic data for throughput testing.
-- The 100,000-meter scalability test did not complete within the available execution time.
-- The system is a research prototype and requires further validation using real-world utility datasets and a production blockchain environment.
-- The adaptive blockchain-recording recommendation is calculated by the ML module, while blockchain recording is triggered separately through the backend API.
-
-## 🔮 Future Enhancements
-
-- Deployment of the frontend and backend to cloud platforms.
-- Deployment of the smart contract to a public testnet.
-- Integration with real-world smart meter datasets.
-- Automated fraud alerts and notifications.
-- Model monitoring and retraining.
-- Improved blockchain access control.
-- Advanced explainability techniques.
-- Enhanced scalability and performance optimization.
-
-## 👩‍💻 Project Information
-
-**Project Title:** AI-Enabled Smart Meter Fraud Detection and Blockchain Verification System
-
-**Domain:** Machine Learning, Blockchain, Web3, Smart Energy Systems
-
-**Project Type:** Academic Research and Development Prototype
-
-## 📄 Academic Use
-
-This project is developed for academic and educational purposes.
+This repository is intended for academic research and demonstration,
+not production deployment.
