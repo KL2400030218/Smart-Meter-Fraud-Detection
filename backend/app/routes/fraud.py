@@ -1,7 +1,10 @@
-from fastapi import APIRouter, Depends, HTTPException
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
+from app.auth import require_api_key
+from app.config import settings
 from app.database import get_db
 from app.models.orm import FraudPrediction, BlockchainRecord
 from app.schemas.schemas import FraudRecordOut
@@ -10,10 +13,10 @@ router = APIRouter(prefix="/api/fraud-records", tags=["Fraud Records"])
 
 
 class DevTamperRequest(BaseModel):
-    risk_score: int
-    risk_level: str
-    prediction: str
-    fraud_probability: float
+    risk_score: int = Field(ge=0, le=100)
+    risk_level: Literal["LOW", "MEDIUM", "HIGH"]
+    prediction: Literal["NORMAL", "SUSPICIOUS"]
+    fraud_probability: float = Field(ge=0.0, le=1.0)
 
 
 @router.get("", response_model=list[FraudRecordOut])
@@ -21,7 +24,7 @@ def list_fraud_records(
     risk_level: str | None = None,
     prediction: str | None = None,
     meter_id: str | None = None,
-    limit: int = 200,
+    limit: int = Query(default=200, ge=1, le=500),
     db: Session = Depends(get_db),
 ):
     q = db.query(FraudPrediction)
@@ -52,18 +55,17 @@ def get_fraud_record(fraud_id: int, db: Session = Depends(get_db)):
     return record
 
 
-@router.patch("/{fraud_id}/dev-tamper", response_model=FraudRecordOut)
+@router.patch("/{fraud_id}/dev-tamper", response_model=FraudRecordOut, dependencies=[Depends(require_api_key)])
 def dev_tamper_record(fraud_id: int, payload: DevTamperRequest, db: Session = Depends(get_db)):
     """
-    DEVELOPMENT-ONLY endpoint (spec section 19). Directly modifies a
-    fraud_predictions row in PostgreSQL to simulate an attacker/insider
-    tampering with the database AFTER it was recorded on the blockchain.
-    This does NOT touch the blockchain — it exists purely so
-    GET /api/blockchain/verify/{fraud_id} can demonstrate a genuine hash
-    mismatch (TAMPERED) rather than a hard-coded result.
-
-    This endpoint must never be exposed in a production deployment.
+    DEVELOPMENT-ONLY endpoint (spec section 19). Disabled by default;
+    requires ENABLE_DEV_TAMPER=true in controlled local testing.
     """
+    if not settings.enable_dev_tamper:
+        raise HTTPException(
+            status_code=403,
+            detail="dev-tamper endpoint is disabled. Set ENABLE_DEV_TAMPER=true for local testing.",
+        )
     record = db.query(FraudPrediction).filter(FraudPrediction.id == fraud_id).first()
     if not record:
         raise HTTPException(status_code=404, detail=f"Fraud record {fraud_id} not found")

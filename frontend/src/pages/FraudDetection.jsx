@@ -72,7 +72,7 @@ export default function FraudDetection() {
       <div className="page-header">
         <div>
           <h1 className="page-title">Fraud Detection</h1>
-          <p className="page-subtitle">Analyze a single meter reading against the trained Random Forest model</p>
+          <p className="page-subtitle">Analyze a single meter reading against the trained RF + XGBoost + LightGBM soft-voting ensemble</p>
         </div>
       </div>
 

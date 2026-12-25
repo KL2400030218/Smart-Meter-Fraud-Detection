@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from app.auth import require_api_key
 from app.database import get_db
 from app.models.orm import FraudPrediction, BlockchainRecord
 from app.schemas.schemas import BlockchainRecordOut, VerificationResult
@@ -9,12 +10,26 @@ from app.services.blockchain_service import blockchain_service
 router = APIRouter(prefix="/api/blockchain", tags=["Blockchain"])
 
 
+@router.get("/status")
+def blockchain_status():
+    available = blockchain_service.is_available()
+    return {
+        "available": available,
+        "mode": "connected" if available else "unavailable",
+        "message": (
+            "Blockchain registry node connected."
+            if available
+            else "Blockchain node unavailable — running in graceful degradation mode (ML, PostgreSQL, and read-only views remain operational)."
+        ),
+    }
+
+
 @router.get("/records", response_model=list[BlockchainRecordOut])
 def list_blockchain_records(db: Session = Depends(get_db)):
     return db.query(BlockchainRecord).order_by(BlockchainRecord.created_at.desc()).all()
 
 
-@router.post("/record/{fraud_id}", response_model=BlockchainRecordOut, status_code=201)
+@router.post("/record/{fraud_id}", response_model=BlockchainRecordOut, status_code=201, dependencies=[Depends(require_api_key)])
 def record_on_blockchain(fraud_id: int, db: Session = Depends(get_db)):
     fraud = db.query(FraudPrediction).filter(FraudPrediction.id == fraud_id).first()
     if not fraud:
@@ -49,6 +64,9 @@ def record_on_blockchain(fraud_id: int, db: Session = Depends(get_db)):
         transaction_hash=result["transaction_hash"],
         block_number=result["block_number"],
         on_chain_record_id=result["on_chain_record_id"],
+        chain_id=result["chain_id"],
+        contract_address=result["contract_address"],
+        deployment_id=result["deployment_id"],
         blockchain_status=result["status"],
         verification_status="UNVERIFIED",
     )
@@ -88,7 +106,15 @@ def verify_record(fraud_id: int, db: Session = Depends(get_db)):
 
     try:
         client = blockchain_service.get_client()
+        identity_ok, reason = client.verify_record_identity(record)
+        if not identity_ok:
+            if record.blockchain_status != "STALE":
+                record.blockchain_status = "STALE"
+                db.commit()
+            raise HTTPException(status_code=409, detail=reason)
         result = client.verify(current_record_dict, record.on_chain_record_id)
+    except HTTPException:
+        raise
     except ConnectionError:
         raise HTTPException(status_code=503, detail="Blockchain node is unavailable.")
     except Exception as e:

@@ -126,7 +126,9 @@ def compute_meter_baseline(meter_df: pd.DataFrame) -> dict:
 
 def build_features_for_meter(meter_df: pd.DataFrame, baseline: dict = None) -> pd.DataFrame:
     """Compute the full feature set for one meter's time-ordered readings."""
-    df = meter_df.sort_values("timestamp").reset_index(drop=True).copy()
+    df = meter_df.copy()
+    df["timestamp"] = pd.to_datetime(df["timestamp"], format="mixed", utc=True)
+    df = df.sort_values("timestamp").reset_index(drop=True)
     df["hour"] = pd.to_datetime(df["timestamp"]).dt.hour
     df["date"] = pd.to_datetime(df["timestamp"]).dt.date
 
@@ -192,10 +194,36 @@ def build_features_single(reading: dict, history_df: pd.DataFrame, baseline: dic
     """Build the same feature set for ONE new incoming reading, given that
     meter's recent history (for rolling stats) and stored baseline
     (for deviation features). Used by predict.py at serving time so the
-    transform is provably identical to training."""
-    combined = pd.concat([
-        history_df,
-        pd.DataFrame([reading]),
-    ], ignore_index=True)
+    transform is provably identical to training.
+
+    Any readings strictly after the target reading's timestamp are excluded
+    so future data never leaks into rolling or daily aggregates."""
+    target_ts = pd.to_datetime(reading["timestamp"], format="mixed", utc=True)
+    if history_df is not None and not history_df.empty:
+        hist = history_df.copy()
+        hist["timestamp"] = pd.to_datetime(hist["timestamp"], format="mixed", utc=True)
+        hist = hist[hist["timestamp"] <= target_ts]
+        combined = pd.concat([hist, pd.DataFrame([reading])], ignore_index=True)
+    else:
+        combined = pd.DataFrame([reading])
+
     features_df = build_features_for_meter(combined, baseline)
-    return features_df.iloc[-1][FEATURE_COLUMNS].to_dict()
+    # Since future readings were excluded, the target reading is at the
+    # latest timestamp (last row after sorting in build_features_for_meter).
+    target_idx = len(features_df) - 1
+    row = features_df.iloc[target_idx].copy()
+
+    # If the target calendar date has fewer than ROLL_WINDOW (24) readings,
+    # a calendar-day sum undercounts daily/night/peak/off-peak totals
+    # relative to full-24h training days. Use the trailing 24 readings
+    # ending at target_idx when enough history is available.
+    target_date_count = int((features_df["date"] == row["date"]).sum())
+    if target_date_count < ROLL_WINDOW and target_idx + 1 >= ROLL_WINDOW:
+        window = features_df.iloc[target_idx - ROLL_WINDOW + 1 : target_idx + 1]
+        row["daily_consumption"] = float(window["consumption_kwh"].sum())
+        row["night_consumption"] = float(window.loc[window["hour"].isin(NIGHT_HOURS), "consumption_kwh"].sum())
+        row["peak_consumption"] = float(window.loc[window["hour"].isin(PEAK_HOURS), "consumption_kwh"].sum())
+        off_peak_mask = ~window["hour"].isin(PEAK_HOURS) & ~window["hour"].isin(NIGHT_HOURS)
+        row["off_peak_consumption"] = float(window.loc[off_peak_mask, "consumption_kwh"].sum())
+
+    return {col: float(row[col]) for col in FEATURE_COLUMNS}

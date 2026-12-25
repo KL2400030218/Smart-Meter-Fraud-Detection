@@ -4,17 +4,17 @@ schemas/schemas.py
 Pydantic models for request validation and response serialization.
 """
 from datetime import date, datetime
-from typing import Optional, Any
+from typing import Optional, Any, Literal
 from pydantic import BaseModel, Field
 
 
 # ---------------- Meters ----------------
 class MeterCreate(BaseModel):
-    meter_id: str
-    consumer_id: str
-    location: str
+    meter_id: str = Field(min_length=1, max_length=20)
+    consumer_id: str = Field(min_length=1, max_length=50)
+    location: str = Field(min_length=1, max_length=150)
     installation_date: date
-    status: str = "ACTIVE"
+    status: Literal["ACTIVE", "INACTIVE", "SUSPENDED"] = "ACTIVE"
 
 
 class MeterOut(BaseModel):
@@ -32,12 +32,12 @@ class MeterOut(BaseModel):
 
 # ---------------- Readings ----------------
 class ReadingCreate(BaseModel):
-    meter_id: str
+    meter_id: str = Field(min_length=1, max_length=20)
     timestamp: datetime
-    consumption_kwh: float
-    voltage: float
-    current: float
-    power_factor: float = Field(ge=0, le=1)
+    consumption_kwh: float = Field(ge=0.0, le=1000.0)
+    voltage: float = Field(gt=0.0, le=500.0)
+    current: float = Field(ge=0.0, le=500.0)
+    power_factor: float = Field(ge=0.0, le=1.0)
 
 
 class ReadingOut(BaseModel):
@@ -55,12 +55,12 @@ class ReadingOut(BaseModel):
 
 # ---------------- ML / Fraud ----------------
 class PredictRequest(BaseModel):
-    meter_id: str
+    meter_id: str = Field(min_length=1, max_length=20)
     timestamp: datetime
-    consumption_kwh: float
-    voltage: float
-    current: float
-    power_factor: float = Field(ge=0, le=1)
+    consumption_kwh: float = Field(ge=0.0, le=1000.0)
+    voltage: float = Field(gt=0.0, le=500.0)
+    current: float = Field(ge=0.0, le=500.0)
+    power_factor: float = Field(ge=0.0, le=1.0)
 
 
 class PredictResponse(BaseModel):
@@ -115,6 +115,9 @@ class BlockchainRecordOut(BaseModel):
     block_number: Optional[int]
     blockchain_status: str
     verification_status: str
+    chain_id: Optional[str] = None
+    contract_address: Optional[str] = None
+    deployment_id: Optional[str] = None
 
     class Config:
         from_attributes = True

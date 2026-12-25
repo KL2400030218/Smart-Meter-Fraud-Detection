@@ -36,6 +36,11 @@ class Settings(BaseSettings):
     # App
     api_title: str = "Smart Meter Fraud Detection API"
     api_version: str = "1.0.0"
+    environment: str = "development"
+    enable_dev_tamper: bool = False
+    api_key: str = ""
+    public_demo_mode: bool = False
+    demo_rate_limit_per_min: int = 20
 
 
 settings = Settings()

@@ -1,4 +1,5 @@
 const { ethers } = require("hardhat");
+const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 
@@ -8,6 +9,7 @@ async function main() {
   await registry.waitForDeployment();
 
   const address = await registry.getAddress();
+  const deployTx = registry.deploymentTransaction();
   console.log("FraudDetectionRegistry deployed to:", address);
 
   // Write deployment info + ABI for the Python/FastAPI backend to consume
@@ -16,6 +18,9 @@ async function main() {
     address,
     abi: artifact.abi,
     network: (await ethers.provider.getNetwork()).chainId.toString(),
+    deployment_id: crypto.randomUUID(),
+    deploy_tx_hash: deployTx ? deployTx.hash : null,
+    deployed_at: new Date().toISOString(),
   };
 
   const outPath = path.join(__dirname, "..", "deployment.json");

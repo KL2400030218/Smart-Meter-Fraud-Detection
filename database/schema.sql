@@ -44,8 +44,11 @@ CREATE TABLE IF NOT EXISTS blockchain_records (
     transaction_hash        VARCHAR(66),
     block_number            BIGINT,
     on_chain_record_id      BIGINT, -- id returned by the smart contract, needed for re-verification
+    chain_id                VARCHAR(20),
+    contract_address        VARCHAR(42),
+    deployment_id           VARCHAR(64),
     blockchain_status       VARCHAR(20) NOT NULL DEFAULT 'PENDING'
-                             CHECK (blockchain_status IN ('PENDING', 'CONFIRMED', 'FAILED')),
+                             CHECK (blockchain_status IN ('PENDING', 'CONFIRMED', 'FAILED', 'STALE')),
     verification_status     VARCHAR(20) DEFAULT 'UNVERIFIED'
                              CHECK (verification_status IN ('UNVERIFIED', 'VERIFIED', 'TAMPERED')),
     created_at              TIMESTAMP NOT NULL DEFAULT NOW()

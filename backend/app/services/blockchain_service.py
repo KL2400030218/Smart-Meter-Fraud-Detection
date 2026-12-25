@@ -15,18 +15,26 @@ from app.config import settings
 class BlockchainService:
     def __init__(self):
         self._client = None
+        self._deployment_mtime = None
+
+    def _deployment_path(self) -> str:
+        project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+        return os.path.join(project_root, "blockchain", "deployment.json")
 
     def get_client(self) -> BlockchainClient:
-        if self._client is None:
-            # Resolve relative to the project root (backend/app/services/../../../blockchain)
-            # rather than the process's current working directory, so this works
-            # regardless of where uvicorn is launched from.
-            project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
-            deployment_path = os.path.join(project_root, "blockchain", "deployment.json")
+        deployment_path = self._deployment_path()
+        mtime = os.path.getmtime(deployment_path) if os.path.exists(deployment_path) else None
+        needs_reload = (
+            self._client is None
+            or self._deployment_mtime != mtime
+            or not self._client.w3.is_connected()
+        )
+        if needs_reload:
             self._client = BlockchainClient(
                 rpc_url=settings.blockchain_rpc_url,
                 deployment_path=deployment_path,
             )
+            self._deployment_mtime = mtime
         return self._client
 
     def is_available(self) -> bool:

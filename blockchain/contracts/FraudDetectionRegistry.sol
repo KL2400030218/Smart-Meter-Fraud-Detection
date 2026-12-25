@@ -20,6 +20,9 @@ contract FraudDetectionRegistry {
     FraudRecord[] private records;
 
     address public owner;
+    mapping(address => bool) public authorizedWriters;
+
+    event WriterAuthorized(address indexed writer, bool authorized);
 
     event FraudRecorded(
         uint256 indexed recordId,
@@ -30,8 +33,26 @@ contract FraudDetectionRegistry {
         uint256 timestamp
     );
 
+    modifier onlyOwner() {
+        require(msg.sender == owner, "only owner");
+        _;
+    }
+
+    modifier onlyAuthorized() {
+        require(authorizedWriters[msg.sender], "caller is not authorized");
+        _;
+    }
+
     constructor() {
         owner = msg.sender;
+        authorizedWriters[msg.sender] = true;
+    }
+
+    /// @notice Grant or revoke write access for recording fraud fingerprints.
+    function setWriter(address writer, bool authorized) external onlyOwner {
+        require(writer != address(0), "invalid writer address");
+        authorizedWriters[writer] = authorized;
+        emit WriterAuthorized(writer, authorized);
     }
 
     /// @notice Register a new fraud record fingerprint on-chain.
@@ -40,7 +61,7 @@ contract FraudDetectionRegistry {
         uint256 riskScore,
         string calldata status,
         string calldata dataHash
-    ) external returns (uint256 recordId) {
+    ) external onlyAuthorized returns (uint256 recordId) {
         require(bytes(meterId).length > 0, "meterId required");
         require(bytes(dataHash).length == 64, "dataHash must be a 64-char SHA-256 hex digest");
         require(riskScore <= 100, "riskScore must be 0-100");

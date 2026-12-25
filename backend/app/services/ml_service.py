@@ -33,5 +33,9 @@ class MLService:
         metrics = self.get_metrics()
         return metrics["feature_columns"]
 
+    def is_ready(self) -> bool:
+        model, baselines, metadata = load_artifacts(self.model_dir)
+        return model is not None and baselines is not None and bool(metadata)
+
 
 ml_service = MLService()

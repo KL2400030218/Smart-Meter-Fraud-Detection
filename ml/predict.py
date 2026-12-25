@@ -1,10 +1,11 @@
 """
 predict.py
 ==========
-Loads the trained Random Forest model (selected by train.py based on
-actual F1-score) and scores a single incoming meter reading, using the
-SAME feature-engineering transform as training (preprocess.py) to avoid
-training-serving skew.
+Loads the trained production ensemble model (RF + XGBoost + LightGBM
+soft-voting classifier in models/production_model.joblib, with
+models/random_forest.joblib as fallback) and scores a single incoming
+meter reading, using the SAME feature-engineering transform as training
+(preprocess.py) to avoid training-serving skew.
 
 Produces:
   - fraud_probability  (actual model output, 0.0-1.0)
@@ -20,6 +21,7 @@ to be exposed as backend config, per spec section 11).
 """
 import os
 import json
+import threading
 import joblib
 import numpy as np
 import pandas as pd
@@ -27,6 +29,9 @@ import pandas as pd
 from preprocess import build_features_single, FEATURE_COLUMNS
 
 MODEL_DIR = os.path.join(os.path.dirname(__file__), "models")
+
+_ARTIFACT_LOCK = threading.Lock()
+_ARTIFACT_CACHE = {}
 
 RISK_THRESHOLDS = {"LOW_MAX": 30, "MEDIUM_MAX": 70}  # HIGH is anything above MEDIUM_MAX
 ENTROPY_THRESHOLD = 0.75  # uncertainty threshold tau_H for the adaptive blockchain decision
@@ -70,11 +75,31 @@ def load_artifacts(model_dir=MODEL_DIR):
     production_path = os.path.join(model_dir, "production_model.joblib")
     fallback_path = os.path.join(model_dir, "random_forest.joblib")
     model_path = production_path if os.path.exists(production_path) else fallback_path
-    model = joblib.load(model_path)
-    baselines = joblib.load(os.path.join(model_dir, "meter_baselines.joblib"))
-    with open(os.path.join(model_dir, "metrics.json")) as f:
-        metadata = json.load(f)
-    return model, baselines, metadata
+    baselines_path = os.path.join(model_dir, "meter_baselines.joblib")
+    metrics_path = os.path.join(model_dir, "metrics.json")
+
+    mtime = (
+        os.path.getmtime(model_path),
+        os.path.getmtime(baselines_path),
+        os.path.getmtime(metrics_path),
+    )
+    cache_key = os.path.abspath(model_dir)
+    with _ARTIFACT_LOCK:
+        cached = _ARTIFACT_CACHE.get(cache_key)
+        if cached and cached["mtime"] == mtime and cached["model_path"] == model_path:
+            return cached["artifacts"]
+
+        model = joblib.load(model_path)
+        baselines = joblib.load(baselines_path)
+        with open(metrics_path) as f:
+            metadata = json.load(f)
+        artifacts = (model, baselines, metadata)
+        _ARTIFACT_CACHE[cache_key] = {
+            "mtime": mtime,
+            "model_path": model_path,
+            "artifacts": artifacts,
+        }
+        return artifacts
 
 
 def risk_level_from_score(score: int) -> str:

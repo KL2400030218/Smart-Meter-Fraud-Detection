@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 
+from app.auth import require_api_key
 from app.database import get_db
 from app.models.orm import Meter, MeterReading, FraudPrediction
 from app.schemas.schemas import MeterCreate, MeterOut
@@ -66,7 +67,7 @@ def get_meter(meter_id: str, db: Session = Depends(get_db)):
     )
 
 
-@router.post("", response_model=MeterOut, status_code=201)
+@router.post("", response_model=MeterOut, status_code=201, dependencies=[Depends(require_api_key)])
 def create_meter(payload: MeterCreate, db: Session = Depends(get_db)):
     existing = db.query(Meter).filter(Meter.meter_id == payload.meter_id).first()
     if existing:

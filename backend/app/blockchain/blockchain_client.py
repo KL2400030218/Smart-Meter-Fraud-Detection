@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 from web3 import Web3
+from web3.exceptions import TransactionNotFound
 
 
 class BlockchainClient:
@@ -26,8 +27,22 @@ class BlockchainClient:
         with open(deployment_path) as f:
             deployment = json.load(f)
 
+        self.chain_id = str(self.w3.eth.chain_id)
+        expected_network = str(deployment.get("network", ""))
+        if expected_network and self.chain_id != expected_network:
+            raise ConnectionError(
+                f"Blockchain network mismatch: node chain_id={self.chain_id}, expected={expected_network}"
+            )
+
         self.address = Web3.to_checksum_address(deployment["address"])
+        code = self.w3.eth.get_code(self.address)
+        if not code or code == b"\x00":
+            raise ConnectionError(
+                f"No contract bytecode found at {self.address} on chain {self.chain_id}. Redeploy the contract."
+            )
+
         self.abi = deployment["abi"]
+        self.deployment_id = deployment.get("deployment_id")
         self.contract = self.w3.eth.contract(address=self.address, abi=self.abi)
 
         # Local dev node: use the first unlocked account to send transactions.
@@ -83,9 +98,58 @@ class BlockchainClient:
             "block_number": receipt["blockNumber"],
             "status": "CONFIRMED" if receipt["status"] == 1 else "FAILED",
             "on_chain_record_id": record_id,
+            "chain_id": self.chain_id,
+            "contract_address": self.address,
+            "deployment_id": self.deployment_id,
         }
 
-    # ---------------- Retrieval ----------------
+    # ---------------- Identity & Retrieval ----------------
+    def verify_record_identity(self, db_record) -> tuple[bool, str]:
+        """Verify that a stored BlockchainRecord belongs to the currently
+        connected network, contract address, deployment, and on-chain record."""
+        if db_record.chain_id and db_record.chain_id != self.chain_id:
+            return False, (
+                f"Network mismatch: record was anchored on chain {db_record.chain_id}, "
+                f"active node is chain {self.chain_id}."
+            )
+        if db_record.contract_address and db_record.contract_address.lower() != self.address.lower():
+            return False, (
+                f"Contract mismatch: record belongs to {db_record.contract_address}, "
+                f"active contract is {self.address}."
+            )
+        if db_record.deployment_id and self.deployment_id and db_record.deployment_id != self.deployment_id:
+            return False, (
+                "Stale blockchain record: this record belongs to a previous contract deployment "
+                "that is no longer active on the current node."
+            )
+        if db_record.on_chain_record_id is None:
+            return False, "Missing on-chain record ID."
+
+        if db_record.transaction_hash:
+            try:
+                receipt = self.w3.eth.get_transaction_receipt(db_record.transaction_hash)
+            except TransactionNotFound:
+                return False, (
+                    "Stale blockchain record: transaction hash not found on the active node "
+                    "(likely from a restarted ephemeral Hardhat chain)."
+                )
+            if receipt is None or (receipt.get("to") or "").lower() != self.address.lower():
+                return False, "Transaction receipt does not match the active contract address."
+
+        count = self.get_record_count()
+        if db_record.on_chain_record_id < 0 or db_record.on_chain_record_id >= count:
+            return False, (
+                f"Stale blockchain record: on-chain record ID {db_record.on_chain_record_id} "
+                f"does not exist on the active contract (record count: {count})."
+            )
+
+        on_chain = self.get_on_chain_record(db_record.on_chain_record_id)
+        if on_chain["meter_id"] != db_record.meter_id or on_chain["data_hash"] != db_record.data_hash:
+            return False, (
+                "On-chain record identity mismatch: the record at this ID on the active chain "
+                "does not match the stored meter_id/data_hash fingerprint."
+            )
+        return True, "ok"
     def get_on_chain_record(self, record_id: int) -> dict:
         meter_id, risk_score, status, data_hash, timestamp = self.contract.functions.getFraudRecord(
             record_id

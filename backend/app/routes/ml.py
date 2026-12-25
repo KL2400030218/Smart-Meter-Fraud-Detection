@@ -2,6 +2,7 @@ import pandas as pd
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from app.auth import require_demo_or_api_key
 from app.database import get_db
 from app.models.orm import Meter, MeterReading, FraudPrediction
 from app.schemas.schemas import PredictRequest, PredictResponse, ModelMetrics
@@ -12,7 +13,7 @@ router = APIRouter(prefix="/api", tags=["Machine Learning"])
 HISTORY_WINDOW_HOURS = 72  # enough history for rolling-window features
 
 
-@router.post("/predict", response_model=PredictResponse)
+@router.post("/predict", response_model=PredictResponse, dependencies=[Depends(require_demo_or_api_key)])
 def predict(payload: PredictRequest, db: Session = Depends(get_db)):
     meter = db.query(Meter).filter(Meter.meter_id == payload.meter_id).first()
     if not meter:

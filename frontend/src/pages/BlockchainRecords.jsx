@@ -10,11 +10,13 @@ function truncateHash(hash) {
 
 export default function BlockchainRecords() {
   const [records, setRecords] = useState([]);
+  const [chainStatus, setChainStatus] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState(null);
 
   useEffect(() => {
+    api.getBlockchainStatus().then(setChainStatus).catch(() => {});
     api.listBlockchainRecords().then(setRecords).catch((e) => setError(e.message)).finally(() => setLoading(false));
   }, []);
 
@@ -23,9 +25,15 @@ export default function BlockchainRecords() {
       <div className="page-header">
         <div>
           <h1 className="page-title">Blockchain Records</h1>
-          <p className="page-subtitle">Fraud record fingerprints registered on the local Ethereum-compatible chain</p>
+          <p className="page-subtitle">Fraud record fingerprints registered on the Ethereum-compatible registry</p>
         </div>
       </div>
+
+      {chainStatus && !chainStatus.available && (
+        <div className="panel panel-pad mb-16" style={{ borderColor: "var(--accent-amber)", color: "var(--accent-amber)", fontSize: 13 }}>
+          <strong>Graceful Degradation Mode:</strong> {chainStatus.message}
+        </div>
+      )}
 
       <ErrorBanner message={error} />
 

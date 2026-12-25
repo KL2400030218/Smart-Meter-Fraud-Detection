@@ -79,9 +79,29 @@ describe("FraudDetectionRegistry", function () {
     await expect(registry.getFraudRecord(0)).to.be.revertedWith("record does not exist");
   });
 
-  it("any account can call recordFraud (no owner restriction in this prototype)", async function () {
+  it("rejects recordFraud from an unauthorized account", async function () {
     const h = sha256Hex({ x: 1 });
-    await expect(registry.connect(other).recordFraud("M9999", 10, "NORMAL", h)).to.not.be.reverted;
+    await expect(registry.connect(other).recordFraud("M9999", 10, "NORMAL", h)).to.be.revertedWith(
+      "caller is not authorized"
+    );
+  });
+
+  it("allows owner to authorize and revoke a writer", async function () {
+    const h = sha256Hex({ meterId: "M2001", riskScore: 80 });
+    await expect(registry.connect(owner).setWriter(other.address, true))
+      .to.emit(registry, "WriterAuthorized")
+      .withArgs(other.address, true);
+
+    await expect(registry.connect(other).recordFraud("M2001", 80, "SUSPICIOUS", h)).to.not.be.reverted;
+
+    await registry.connect(owner).setWriter(other.address, false);
+    await expect(registry.connect(other).recordFraud("M2001", 80, "SUSPICIOUS", h)).to.be.revertedWith(
+      "caller is not authorized"
+    );
+  });
+
+  it("rejects setWriter from a non-owner account", async function () {
+    await expect(registry.connect(other).setWriter(other.address, true)).to.be.revertedWith("only owner");
   });
 });
 

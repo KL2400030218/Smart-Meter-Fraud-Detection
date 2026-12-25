@@ -5,6 +5,7 @@ import { VerificationBadge } from "../components/Badges.jsx";
 
 export default function Verification() {
   const [records, setRecords] = useState([]);
+  const [chainStatus, setChainStatus] = useState(null);
   const [selectedFraudId, setSelectedFraudId] = useState("");
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
@@ -13,6 +14,7 @@ export default function Verification() {
   const [tamperedNote, setTamperedNote] = useState(false);
 
   function loadRecords() {
+    api.getBlockchainStatus().then(setChainStatus).catch(() => {});
     api.listBlockchainRecords().then(setRecords).catch((e) => setError(e.message));
   }
 
@@ -66,6 +68,12 @@ export default function Verification() {
       </div>
 
       <ErrorBanner message={error} />
+
+      {chainStatus && !chainStatus.available && (
+        <div className="panel panel-pad mb-16" style={{ borderColor: "var(--accent-amber)", color: "var(--accent-amber)", fontSize: 13 }}>
+          <strong>Graceful Degradation Mode:</strong> {chainStatus.message}
+        </div>
+      )}
 
       <div className="panel panel-pad mb-16">
         <div className="field">

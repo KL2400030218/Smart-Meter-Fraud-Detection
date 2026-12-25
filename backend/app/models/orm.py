@@ -5,7 +5,7 @@ SQLAlchemy ORM models, mirroring database/schema.sql exactly.
 """
 from sqlalchemy import (
     Column, Integer, String, Numeric, TIMESTAMP, ForeignKey, CheckConstraint,
-    func, BigInteger,
+    func, BigInteger, JSON,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
@@ -58,7 +58,7 @@ class FraudPrediction(Base):
     risk_level = Column(String(10), nullable=False)
     prediction = Column(String(20), nullable=False)
     model_version = Column(String(30), nullable=False)
-    explanation = Column(JSONB)
+    explanation = Column(JSON().with_variant(JSONB(), "postgresql"))
     created_at = Column(TIMESTAMP, server_default=func.now())
 
     blockchain_record = relationship("BlockchainRecord", back_populates="fraud_prediction", uselist=False)
@@ -67,7 +67,7 @@ class FraudPrediction(Base):
 class BlockchainRecord(Base):
     __tablename__ = "blockchain_records"
     __table_args__ = (
-        CheckConstraint("blockchain_status IN ('PENDING','CONFIRMED','FAILED')", name="blockchain_status_valid"),
+        CheckConstraint("blockchain_status IN ('PENDING','CONFIRMED','FAILED','STALE')", name="blockchain_status_valid"),
         CheckConstraint("verification_status IN ('UNVERIFIED','VERIFIED','TAMPERED')", name="verification_status_valid"),
     )
 
@@ -80,6 +80,9 @@ class BlockchainRecord(Base):
     blockchain_status = Column(String(20), nullable=False, default="PENDING", index=True)
     verification_status = Column(String(20), default="UNVERIFIED")
     on_chain_record_id = Column(Integer)  # id returned by the smart contract, needed for re-verification
+    chain_id = Column(String(20))
+    contract_address = Column(String(42))
+    deployment_id = Column(String(64))
     created_at = Column(TIMESTAMP, server_default=func.now())
 
     fraud_prediction = relationship("FraudPrediction", back_populates="blockchain_record")

@@ -1,0 +1,58 @@
+name: GridWatch CI
+
+on:
+  push:
+    branches: [main, feature/gridwatch-upgrade]
+  pull_request:
+    branches: [main, feature/gridwatch-upgrade]
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install libgomp1 and Python dependencies
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends libgomp1
+          pip install --no-cache-dir -r backend/requirements.txt pytest httpx
+      - name: Run pytest suite
+        working-directory: backend
+        run: pytest -v
+
+  blockchain-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install dependencies and run Hardhat tests
+        working-directory: blockchain
+        run: |
+          npm ci
+          npx hardhat test
+
+  frontend-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install dependencies and build frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build backend Docker image
+        run: docker build -f backend/Dockerfile -t gridwatch-backend:ci .
+      - name: Build frontend Docker image
+        run: docker build -f frontend/Dockerfile --build-arg VITE_API_BASE_URL=https://api.gridwatch-demo.example -t gridwatch-frontend:ci .

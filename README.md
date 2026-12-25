@@ -101,6 +101,18 @@ evaluation protocols.
 
 Source: [Production model metrics](ml/models/metrics.json).
 
+### Data leakage audit (grouped & chronological splits)
+
+A non-destructive audit ([ml/evaluate_leakage.py](ml/evaluate_leakage.py), [docs/architecture/ml_leakage_audit.md](docs/architecture/ml_leakage_audit.md)) evaluated the same ensemble without overlapping rolling/daily features across splits:
+
+| Evaluation protocol | Accuracy | Precision | Recall | F1-score | ROC-AUC |
+|---|---:|---:|---:|---:|---:|
+| Row-level 5-fold `StratifiedKFold` (leaky baseline) | 0.9992 | 0.9974 | 0.9957 | 0.9965 | 0.9999 |
+| Meter-grouped 5-fold `StratifiedGroupKFold` (unseen meters) | 0.9456 | 0.9767 | 0.5501 | 0.6932 | 0.8970 |
+| Chronological 75/25 split per meter | 0.9225 | 0.9373 | 0.7697 | 0.8453 | 0.9864 |
+
+Row-level splits overestimate generalization because adjacent hours of the same meter share overlapping rolling windows and identical calendar-day totals. Real-world deployment requires validation on actual utility meter data.
+
 
 ## Repository structure
 
@@ -265,22 +277,37 @@ The 100,000-meter experiment timed out; the separate one-million-reading synthet
 - [Demo walkthrough](DEMO_SCRIPT.md) — demonstration sequence; confirm the served model and displayed metrics against the current application.
 
 
-## Project status
+## Docker Compose quickstart
 
-Academic research and development prototype in machine learning,
-Web3 and smart energy systems.
+Run PostgreSQL, FastAPI, and the React frontend together with Docker:
 
-### Validation status
+```bash
+docker compose up --build
+```
 
-- Eight-model experimental comparison documented.
-- Proposed soft-voting ensemble configured as the primary model.
-- Original trained model artifacts preserved.
-- Solidity compilation verified using solc 0.8.24.
-- Smart contract test execution currently blocked by Windows
-  Application Control on the tested machine.
-- Saved XGBoost model compatibility requires further validation.
-- npm dependency security advisories remain unresolved.
-- Complete end-to-end execution has not been revalidated.
+- Frontend: <http://localhost:3000>
+- Backend API: <http://localhost:8000> (`/health`, `/ready`, `/docs`)
+- Local Hardhat is intentionally excluded from `docker-compose.yml` for production safety; when no blockchain RPC node is reachable, the backend and UI run in **graceful degradation mode** (`/api/blockchain/status`).
 
-This repository is intended for academic research and demonstration,
-not production deployment.
+## Public demonstration deployment (free tier)
+
+Recommended zero-cost architecture:
+- **Frontend:** Vercel or Cloudflare Pages (build `frontend/`, set `VITE_API_BASE_URL` to your hosted backend URL).
+- **Backend:** Render Web Service (free Docker tier, 512 MB RAM) or Hugging Face Spaces (Docker, 16 GB RAM). Note: Render free tier spins down after 15 minutes of inactivity (30–60s cold start) and `production_model.joblib` + scikit-learn/XGBoost/LightGBM typically use ~300–450 MB RSS, so Hugging Face Spaces or Koyeb provides more memory headroom.
+- **PostgreSQL:** Neon or Supabase free tier (`database/schema.sql` + `database/migrations/001_blockchain_record_identity.sql`, then `python -m app.utils.seed_demo`).
+- **Blockchain:** Do **not** expose a local Hardhat node or development private keys publicly. Leave `BLOCKCHAIN_RPC_URL` pointed at an offline/unconfigured endpoint for graceful degradation mode, or deploy `FraudDetectionRegistry.sol` to Ethereum **Sepolia** testnet using a dedicated testnet-only account and keep `POST /api/blockchain/record/{fraud_id}` protected behind `X-API-Key`.
+
+Required backend environment variables in production:
+- `ENVIRONMENT=production`
+- `API_KEY=<strong-random-secret>` (protects admin routes and blockchain writes; never embedded in frontend)
+- `PUBLIC_DEMO_MODE=true` (enables rate-limited `POST /api/predict` for portfolio visitors)
+- `ENABLE_DEV_TAMPER=false`
+- `CORS_ORIGINS=["https://your-frontend-domain"]`
+
+## Project status & verified checks
+
+- **Backend & ML `pytest` suite (`backend/tests/`):** 10 passing (isolated in-memory SQLite DB).
+- **Smart contract tests (`blockchain/test/`):** 12 passing (`npx hardhat test`, including `onlyAuthorized` write access control).
+- **Frontend production build:** `npm run build` succeeds (`frontend/dist/`).
+- **Dependency audit:** `frontend` (`npm audit --omit=dev`) reports 0 vulnerabilities; `blockchain` reports 4 transitive advisories in build-time `solc` dependencies (`tmp`, `semver`, `follow-redirects`).
+- **Limitations:** Synthetic dataset only; no real-world utility validation; local Hardhat state is ephemeral unless paired with a persistent testnet.
